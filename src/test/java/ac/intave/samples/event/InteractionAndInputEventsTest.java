@@ -62,7 +62,8 @@ final class InteractionAndInputEventsTest {
 
   @Test
   void roundTripsAttackStrengthIncludingKnownZero() throws Exception {
-    String output = write(AttackEvent.create(12, 34, 0.0f), new AttackEvent(12, 35, 0.75f));
+    AttackEvent.Cooldown cooldown = new AttackEvent.Cooldown(0, 4, 4.0, 0.1f, 0.9f);
+    String output = write(AttackEvent.create(12, 34, 0.0f, cooldown), new AttackEvent(12, 35, 0.75f));
     JsonObject data = JsonParser.parseString(output.split("\n")[0]).getAsJsonObject().getAsJsonObject("data");
     assertEquals(0.0f, data.get("attackStrength").getAsFloat());
     try (JsonReader reader = new JsonReader(new StringReader(output))) {
@@ -70,8 +71,14 @@ final class InteractionAndInputEventsTest {
       assertEquals(12, first.source());
       assertEquals(34, first.target());
       assertEquals(Float.valueOf(0.0f), first.attackStrength());
+      assertEquals(0, first.cooldown().minTicks());
+      assertEquals(Integer.valueOf(4), first.cooldown().maxTicks());
+      assertEquals(Double.valueOf(4.0), first.cooldown().attackSpeed());
+      assertEquals(Float.valueOf(0.1f), first.cooldown().minStrength());
+      assertEquals(Float.valueOf(0.9f), first.cooldown().maxStrength());
       AttackEvent second = assertInstanceOf(AttackEvent.class, reader.nextEvent());
       assertEquals(Float.valueOf(0.75f), second.attackStrength());
+      assertNull(second.cooldown());
     }
   }
 
@@ -126,7 +133,9 @@ final class InteractionAndInputEventsTest {
       + "{\"type\":\"input.click\",\"data\":{}}\n"
       + "{\"type\":\"player.move\",\"data\":{}}\n";
     try (JsonReader reader = new JsonReader(new StringReader(legacy))) {
-      assertNull(assertInstanceOf(AttackEvent.class, reader.nextEvent()).attackStrength());
+      AttackEvent attack = assertInstanceOf(AttackEvent.class, reader.nextEvent());
+      assertNull(attack.attackStrength());
+      assertNull(attack.cooldown());
       assertNull(assertInstanceOf(ClickEvent.class, reader.nextEvent()).hand());
       assertNull(assertInstanceOf(PlayerMoveEvent.class, reader.nextEvent()).sprinting());
     }
