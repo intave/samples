@@ -48,12 +48,43 @@ public final class JsonWriter extends EventSink implements Flushable {
 		JsonObject record = new JsonObject();
 		record.addProperty("type", eventType.name());
 		record.add("data", gson.toJsonTree(event));
+		if (event instanceof ClientMetadataEvent) {
+			// A full advertised channel set or brand can outgrow one line. Readers reassemble
+			// the snapshot before dispatch so partial channel sets never replace complete ones.
+			String json = gson.toJson(record);
+			if (json.length() <= JsonReader.MAX_EVENT_CHARACTERS) {
+				writer.write(json);
+				writer.write('\n');
+			} else {
+				writeMetadataFragments(json);
+			}
+			return;
+		}
 		gson.toJson(record, writer);
 		writer.write('\n');
 		if (event instanceof PlayerMoveEvent &&
 			++movementEventsSinceFlush >= MOVEMENT_EVENTS_PER_FLUSH) {
 			writer.flush();
 			movementEventsSinceFlush = 0;
+		}
+	}
+
+	private void writeMetadataFragments(String json) throws IOException {
+		if (json.length() > JsonReader.MAX_METADATA_CHARACTERS) {
+			throw new IOException("Client metadata exceeds the maximum snapshot size");
+		}
+		// JSON string escaping can expand a UTF-16 code unit to six characters.
+		int fragmentSize = (JsonReader.MAX_EVENT_CHARACTERS - 128) / 6;
+		for (int start = 0; start < json.length();) {
+			int end = Math.min(start + fragmentSize, json.length());
+			if (end < json.length() && Character.isHighSurrogate(json.charAt(end - 1))) end--;
+			JsonObject record = new JsonObject();
+			record.addProperty("type", "client.metadata");
+			record.addProperty("fragment", json.substring(start, end));
+			record.addProperty("last", end == json.length());
+			gson.toJson(record, writer);
+			writer.write('\n');
+			start = end;
 		}
 	}
 

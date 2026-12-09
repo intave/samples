@@ -30,6 +30,8 @@ public abstract class EventSink implements Closeable {
 			visit((ClickEvent) event);
 		} else if (event instanceof ClientTickEndEvent) {
 			visit((ClientTickEndEvent) event);
+		} else if (event instanceof ClientMetadataEvent) {
+			visit((ClientMetadataEvent) event);
 		} else if (event instanceof EntitySpawnEvent) {
 			visit((EntitySpawnEvent) event);
 		} else if (event instanceof EntityRemoveEvent) {
@@ -130,6 +132,10 @@ public abstract class EventSink implements Closeable {
 	}
 
 	public void visit(ClientTickEndEvent event) {
+		visitAny(event);
+	}
+
+	public void visit(ClientMetadataEvent event) {
 		visitAny(event);
 	}
 

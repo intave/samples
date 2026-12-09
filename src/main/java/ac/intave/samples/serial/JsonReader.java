@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
  */
 public final class JsonReader implements Closeable {
 	public static final int MAX_EVENT_CHARACTERS = 25_000;
+	static final int MAX_METADATA_CHARACTERS = 2 * 1024 * 1024;
 
 	private final BufferedReader reader;
 	private final Gson GSON = new Gson();
@@ -41,17 +42,10 @@ public final class JsonReader implements Closeable {
 		if (line.trim().isEmpty()) {
 			throw new IOException("Invalid JSONL event at line " + lineNumber + ": empty line");
 		}
-		JsonObject record;
-		try {
-			JsonElement parsed = JsonParser.parseString(line);
-			if (!parsed.isJsonObject()) {
-				throw new IOException("Invalid JSONL event at line " + lineNumber + ": record is not a JSON object");
-			}
-			record = parsed.getAsJsonObject();
-		} catch (JsonParseException | IllegalStateException exception) {
-			throw new IOException("Invalid JSONL event at line " + lineNumber + ": malformed JSON", exception);
+		JsonObject record = parseRecord(line);
+		if (record.has("fragment") && "client.metadata".equals(readType(record))) {
+			record = readMetadataFragments(record);
 		}
-
 		String typeName = readType(record);
 		EventType<? extends Event> eventType = EventRegistry.typeNamed(typeName);
 		if (eventType == null) {
@@ -71,6 +65,46 @@ public final class JsonReader implements Closeable {
 		} catch (JsonParseException | IllegalStateException exception) {
 			throw new IOException("Invalid JSONL event at line " + lineNumber + ": invalid data for event type " + typeName, exception);
 		}
+	}
+
+	private JsonObject parseRecord(String json) throws IOException {
+		try {
+			JsonElement parsed = JsonParser.parseString(json);
+			if (!parsed.isJsonObject()) {
+				throw new IOException("Invalid JSONL event at line " + lineNumber + ": record is not a JSON object");
+			}
+			return parsed.getAsJsonObject();
+		} catch (JsonParseException | IllegalStateException exception) {
+			throw new IOException("Invalid JSONL event at line " + lineNumber + ": malformed JSON", exception);
+		}
+	}
+
+	private JsonObject readMetadataFragments(JsonObject record) throws IOException {
+		StringBuilder json = new StringBuilder();
+		while (true) {
+			JsonElement part = record.get("fragment");
+			JsonElement last = record.get("last");
+			if (!"client.metadata".equals(readType(record)) || part == null || !part.isJsonPrimitive()
+				|| !part.getAsJsonPrimitive().isString() || last == null || !last.isJsonPrimitive()
+				|| !last.getAsJsonPrimitive().isBoolean()) {
+				throw new IOException("Invalid client metadata fragment at line " + lineNumber);
+			}
+			String fragment = part.getAsString();
+			if (fragment.isEmpty() || json.length() + fragment.length() > MAX_METADATA_CHARACTERS) {
+				throw new IOException("Invalid client metadata fragment size at line " + lineNumber);
+			}
+			json.append(fragment);
+			if (last.getAsBoolean()) break;
+			String line = readEventLine();
+			if (line == null) throw new EOFException("Incomplete client metadata after line " + lineNumber);
+			lineNumber++;
+			record = parseRecord(line);
+		}
+		JsonObject complete = parseRecord(json.toString());
+		if (!"client.metadata".equals(readType(complete))) {
+			throw new IOException("Invalid client metadata snapshot at line " + lineNumber);
+		}
+		return complete;
 	}
 
 	private String readType(JsonObject record) throws IOException {

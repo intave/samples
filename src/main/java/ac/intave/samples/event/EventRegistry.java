@@ -25,6 +25,7 @@ public final class EventRegistry {
 		register("item.action", ItemActionEvent.class);
 		register("input.click", ClickEvent.class);
 		register("client.tick_end", ClientTickEndEvent.class);
+		register("client.metadata", ClientMetadataEvent.class);
 		register("player.move", PlayerMoveEvent.class);
 		register("player.vitals", PlayerVitalsEvent.class);
 		register("player.world_change", WorldChangeEvent.class);
