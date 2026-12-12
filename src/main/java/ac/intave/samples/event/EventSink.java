@@ -38,6 +38,10 @@ public abstract class EventSink implements Closeable {
 			visit((EntityRemoveEvent) event);
 		} else if (event instanceof EntityMoveEvent) {
 			visit((EntityMoveEvent) event);
+		} else if (event instanceof EntityShieldBlockingEvent) {
+			visit((EntityShieldBlockingEvent) event);
+		} else if (event instanceof EntitySizeChangeEvent) {
+			visit((EntitySizeChangeEvent) event);
 		} else if (event instanceof EntityPositionUncertaintyEvent) {
 			visit((EntityPositionUncertaintyEvent) event);
 		} else if (event instanceof EntityInteractEvent) {
@@ -148,6 +152,14 @@ public abstract class EventSink implements Closeable {
 	}
 
 	public void visit(EntityMoveEvent event) {
+		visitAny(event);
+	}
+
+	public void visit(EntityShieldBlockingEvent event) {
+		visitAny(event);
+	}
+
+	public void visit(EntitySizeChangeEvent event) {
 		visitAny(event);
 	}
 

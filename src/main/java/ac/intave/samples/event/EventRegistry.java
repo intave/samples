@@ -31,6 +31,8 @@ public final class EventRegistry {
 		register("player.world_change", WorldChangeEvent.class);
 		register("player.teleport", TeleportEvent.class);
 		register("entity.move", EntityMoveEvent.class);
+		register("entity.shield_blocking", EntityShieldBlockingEvent.class);
+		register("entity.size_change", EntitySizeChangeEvent.class);
 		register("entity.position_uncertainty", EntityPositionUncertaintyEvent.class);
 		register("entity.interact", EntityInteractEvent.class);
 		register("player.slot_switch", SlotSwitchEvent.class);
